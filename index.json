@@ -4,12 +4,12 @@
     {
       "id": "COMET",
       "file": "render/comet_plugin.py",
-      "sha256": "908efca46a157fae8555e0a8ac08dbb80f170afac82f31a3db26c20d1ad21933",
+      "sha256": "7fe44c6702886e97b5fda680926cc5f66401a666c348831bb5361f1f68cc78c0",
       "display_name": "Undrift by COMET",
       "app": "render",
-      "description": "COMET drift correction for Picasso Render. Requires a CUDA-capable NVIDIA GPU and numba with CUDA support.",
+      "description": "COMET drift correction for Picasso Render, scripts (picasso.plugins.api.undrift_comet) and the command line (picasso comet), the latter two from Picasso 0.11.1. Requires a CUDA-capable NVIDIA GPU and numba with CUDA support.",
       "author": "Lenny Reinkensmeier",
-      "version": "0.1.3",
+      "version": "0.2.0",
       "min_picasso_version": "0.10.0"
     },
     {
