@@ -17,6 +17,7 @@ respectively); the drift is saved in the units of the running Picasso.
 
     v0.1.1: Add a warning if too many pairs are found.
     v0.1.2: Support Picasso 1.0.
+    v0.1.3: Support picks of different shapes and sizes (Picasso 1.0).
 
 Author: Lenny Reinkensmeier
 """
@@ -1618,6 +1619,27 @@ class Plugin:
         )
         return confirm == QtWidgets.QMessageBox.StandardButton.Yes
 
+    def _current_picks(self) -> tuple[dict, bool]:
+        """The current picks as the ``picks``, ``pick_shape`` and
+        ``pick_size`` arguments of ``postprocess.remove_locs_in_picks``,
+        and whether any of them is circular.
+
+        In Picasso 1.0, picks can differ in shape and size: those of each
+        pick are in ``view._pick_shapes`` and ``view._pick_sizes``, and
+        ``view._pick_shape`` / ``view._pick_size`` only describe the next
+        pick to be drawn. Earlier versions have one shape and size for all
+        picks.
+        """
+        view = self.window.view
+        if hasattr(view, "_pick_args"):
+            return view._pick_args(), "Circle" in view._pick_shapes
+        pick_args = dict(
+            picks=view._picks,
+            pick_shape=view._pick_shape,
+            pick_size=view._pick_size,
+        )
+        return pick_args, view._pick_shape == "Circle"
+
     def _picks_estimation_mask(self, channel: int) -> np.ndarray | None:
         """Boolean mask (one entry per localization) selecting the locs used
         to estimate the drift, i.e. all locs *outside* the current picks.
@@ -1628,8 +1650,9 @@ class Plugin:
         if len(view._picks) == 0:
             return None
         locs = view.locs[channel]
+        pick_args, has_circles = self._current_picks()
         index_blocks = None
-        if view._pick_shape == "Circle":
+        if has_circles:
             # Picasso 1.0 picks with the spatial index it already has
             if hasattr(view, "_pick_index"):
                 index_blocks = view._pick_index(channel)
@@ -1640,9 +1663,7 @@ class Plugin:
         kept = postprocess.remove_locs_in_picks(
             locs=locs.copy(),
             info=view.infos[channel],
-            picks=view._picks,
-            pick_shape=view._pick_shape,
-            pick_size=view._pick_size,
+            **pick_args,
             index_blocks=index_blocks,
         )
         if isinstance(kept, tuple):  # Picasso 1.0 also returns the metadata
