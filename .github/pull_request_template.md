@@ -30,6 +30,7 @@ Note that one-click-installer users only have the packages Picasso ships with. -
 - [ ] I added or updated its entry in `index.json`
 - [ ] I ran `python tools/hash_plugins.py --update` and committed the new `sha256`
 - [ ] `python tools/hash_plugins.py --check` passes
+- [ ] `python -m pytest` passes locally (smoke tests run for every plugin; tests of my own in `tests/<id>/` are optional)
 - [ ] **For an update to an existing plugin:** I bumped `version` in the same commit
 - [ ] The code contains no `eval`/`exec`, no obfuscated or encoded payloads, and no runtime package installation
 - [ ] I am the author, or I have the right to publish this code, and the licence permits it

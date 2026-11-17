@@ -10,3 +10,6 @@
 /tools/              @rafalkowalewski1
 /.github/            @rafalkowalewski1
 /CONTRIBUTING.md     @rafalkowalewski1
+/pytest.ini          @rafalkowalewski1
+/tests/conftest.py   @rafalkowalewski1
+/tests/test_smoke.py @rafalkowalewski1

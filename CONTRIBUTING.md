@@ -64,10 +64,54 @@ has a **View source** button). Please help all three work.
 
    ```
    python tools/hash_plugins.py --check
+   python -m pytest
    ```
+
+   The second command needs Picasso installed; see "Tests" below.
 
 6. Commit the plugin file **and** the updated `index.json` together, and open a
    pull request.
+
+## Tests (optional, encouraged)
+
+Tests are not required for a submission, but they make reviews faster and
+catch breakage when Picasso changes. They are run locally, not in CI:
+
+```
+python -m pytest
+```
+
+in an environment with Picasso installed (`pip install pytest` if needed).
+
+Every plugin in `index.json` is covered by `tests/test_smoke.py` without any
+work on your part: it imports the plugin against the installed Picasso,
+instantiates `Plugin` with a stand-in window, checks `Plugin.name` matches
+`app` and runs `execute()`, and validates `PICASSO_API` and `register_cli` if
+the plugin has them. Run it before opening a pull request.
+
+To add your own tests, put them in `tests/<your plugin id>/test_*.py` and get
+your module through the `load_plugin` fixture — plugin files cannot be
+imported by name:
+
+```python
+def test_my_function(load_plugin):
+    plugin = load_plugin("my_plugin")
+    assert plugin.my_function(2) == 4
+```
+
+`tests/spectral_demix/` is a worked example. Some guidelines:
+
+- Test the plain functions with small synthetic data generated in the test;
+  do not commit data files, and leave dialogs and file pickers alone.
+- Mark anything that needs an NVIDIA GPU with `@pytest.mark.cuda`; it is
+  skipped on machines without one.
+- Tests for a plugin are skipped automatically when the installed Picasso is
+  older than its `min_picasso_version`.
+- Do not add a `conftest.py` in your folder (pytest refuses to start if you
+  do); fixtures go in your test module. `tests/conftest.py` is shared by all
+  plugins, so propose changes to it separately.
+- Tests are not shipped to users and are not in `index.json`, so changing
+  only your tests needs no `version` bump.
 
 ## Updating an existing plugin
 

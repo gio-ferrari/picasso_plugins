@@ -40,6 +40,8 @@ python tools/hash_plugins.py --update
 python tools/hash_plugins.py --check
 ```
 
+Running `python -m pytest` (with Picasso installed) loads every plugin against your Picasso and checks its entry points. Plugin-specific tests are optional but encouraged; see "Tests" in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 and open a pull request with both files. Whenever a plugin's bytes change, its `version` and `sha256` must change with them in the same pull request — CI enforces this, because Picasso only offers an update when the version increases.
 
 | Path | What it is |
@@ -49,6 +51,7 @@ and open a pull request with both files. Whenever a plugin's bytes change, its `
 | `tools/hash_plugins.py` | `--check` validates the manifest; `--update` rewrites the hashes. |
 | `tools/check_bumps.py` | Fails a pull request that changes a plugin without bumping its hash and version. |
 | `tools/validate_schema.py` | Validates `index.json` against the schema (needs `jsonschema`). |
+| `tests/` | Local test suite: smoke tests for every plugin, plus optional per-plugin tests in `tests/<id>/`. |
 
 ### For maintainers
 Picasso fetches `index.json` from `main`, so anything merged is live for every user immediately — there is no staging step and no release to hold a mistake back. The CI checks are only a real gate if `main` is protected: required status checks, required review, no direct pushes. See the "Repository settings" section of [CONTRIBUTING.md](CONTRIBUTING.md).

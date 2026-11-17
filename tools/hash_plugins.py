@@ -71,7 +71,7 @@ INDEX_PATH = os.path.join(REPO_ROOT, "index.json")
 
 # Directories that are not plugin sources, skipped when looking for .py files
 # that nothing in the manifest references.
-NON_PLUGIN_DIRS = {".git", ".github", "__pycache__", "tools", "schema"}
+NON_PLUGIN_DIRS = {".git", ".github", "__pycache__", "tools", "schema", "tests"}
 
 
 def is_safe_id(value) -> bool:
