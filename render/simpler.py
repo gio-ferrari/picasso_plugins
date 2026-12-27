@@ -11,16 +11,28 @@ set independently of the others:
   from the optical axis
 * n_i: refractive index of the incident medium (glass / immersion oil)
 * n_s: refractive index of the sample
+* alpha: fraction (0 to 1) of the excitation light at the interface that is
+  evanescent; the rest is taken as constant in z
 
 The starting values are only examples; set them to those of your microscope.
 The values are kept while Render is open, also when the window is closed.
 
 "Compute CF" simulates the collected fraction (CF) of the emitted light as a
 function of the distance z of the emitter from the interface, and plots it.
-It uses NA, lambda_EM, n_i and n_s; lambda_EXC and theta_TIRF have no effect
-on it. No localizations are read or changed.
+It uses NA, lambda_EM, n_i and n_s; the other parameters have no effect on it.
+No localizations are read or changed.
 
-The result is saved in the folder of the opened localizations (of the first
+It also plots the full SIMPLER decay
+
+    F(z) = CF(z) * (alpha * exp(-z / d_exc) + 1 - alpha)
+
+where d_exc is the penetration depth of the evanescent field:
+
+    d_exc = lambda_EXC / (4 pi sqrt(n_i^2 sin^2(theta_TIRF) - n_s^2))
+
+F is only defined for angles above the critical angle, arcsin(n_s / n_i).
+
+The CF (not F) is saved in the folder of the opened localizations (of the first
 channel, if there are several) as
 simpler_cf_[lambda_EM]nm_[NA]_[n_s]_[n_i].txt, with the dots removed from the
 numbers, e.g. simpler_cf_590nm_145_133_152.txt. The file has two tab-separated
@@ -304,12 +316,41 @@ class SimulQ:
         )
 
 
+def penetration_depth(lambda_exc, n_i, n_s, theta_tirf):
+    """Penetration depth of the evanescent field, in units of ``lambda_exc``.
+
+    Parameters
+    ----------
+    lambda_exc : float
+        Excitation wavelength in vacuum.
+    n_i, n_s : float
+        Refractive indices of the incident medium and of the sample.
+    theta_tirf : float
+        Angle of incidence (degrees).
+
+    Returns
+    -------
+    d_exc : float or None
+        None if the angle is not above the critical angle, in which case
+        there is no evanescent field.
+    """
+    root_arg = n_i**2 * np.sin(np.radians(theta_tirf)) ** 2 - n_s**2
+    if root_arg <= 0:
+        return None
+    return float(lambda_exc / (4 * np.pi) / np.sqrt(root_arg))
+
+
+def simpler_decay(z, cf, alpha, d_exc):
+    """Full SIMPLER decay F(z), see the docstring of this file."""
+    return cf * (alpha * np.exp(-z / d_exc) + (1 - alpha))
+
+
 class CFPlotWindow(QtWidgets.QDialog):
-    """Window with the plot of the simulated CF against z."""
+    """Window with the plot of the CF and of the SIMPLER decay against z."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("SIMPLER: simulated CF")
+        self.setWindowTitle("SIMPLER: CF and decay")
         self.resize(640, 480)
         self.figure = Figure(layout="constrained")
         self.canvas = FigureCanvasQTAgg(self.figure)
@@ -318,26 +359,40 @@ class CFPlotWindow(QtWidgets.QDialog):
         layout.addWidget(NavigationToolbar2QT(self.canvas, self))
         self.saved_label = QtWidgets.QLabel()
         self.saved_label.setWordWrap(True)
+        # a long path must not widen the window; the tooltip shows all of it
+        self.saved_label.setMinimumWidth(1)
         self.saved_label.setTextInteractionFlags(
             QtCore.Qt.TextInteractionFlag.TextSelectableByMouse
         )
         layout.addWidget(self.saved_label)
 
-    def plot(self, z, cf, params):
-        """Plot ``cf`` against ``z``, replacing the previous plot."""
+    def plot(self, z, cf, params, decay=None, d_exc=None):
+        """Plot ``cf`` and, if given, ``decay`` against ``z``, replacing the
+        previous plot."""
         self.figure.clear()
         ax = self.figure.add_subplot()
-        ax.plot(z, cf)
+        ax.plot(z, cf, label="CF")
+        if decay is not None:
+            ax.plot(z, decay, label="F (SIMPLER decay)")
         ax.set_xlim(z[0], z[-1])
         ax.set_ylim(0, 1)
         ax.set_xlabel("z [nm]")
-        ax.set_ylabel("CF")
-        ax.set_title(
+        ax.set_ylabel("CF, F")
+        ax.legend()
+        title = (
             f"NA = {params['NA']:.2f}, "
             rf"$\lambda_{{EM}}$ = {params['lambda_em']} nm, "
-            f"$n_i$ = {params['n_i']:.2f}, $n_s$ = {params['n_s']:.2f}",
-            fontsize="medium",
+            f"$n_i$ = {params['n_i']:.2f}, $n_s$ = {params['n_s']:.2f}"
         )
+        if decay is not None:
+            title += (
+                "\n"
+                rf"$\lambda_{{EXC}}$ = {params['lambda_exc']} nm, "
+                rf"$\theta_{{TIRF}}$ = {params['theta_tirf']:.2f}°, "
+                rf"$\alpha$ = {params['alpha']:.2f}, "
+                f"$d_{{exc}}$ = {d_exc:.1f} nm"
+            )
+        ax.set_title(title, fontsize="medium")
         self.canvas.draw_idle()
 
 
@@ -358,13 +413,17 @@ class SimplerWindow(QtWidgets.QDialog):
         Refractive index of the incident medium (glass / immersion oil).
     n_s : QtWidgets.QDoubleSpinBox
         Refractive index of the sample.
+    alpha : QtWidgets.QDoubleSpinBox
+        Evanescent fraction of the excitation light, from 0 to 1.
     compute_cf_button : QtWidgets.QPushButton
         Loads or simulates the CF and shows its plot.
     cf_result : dict or None
-        The last CF loaded or simulated, for further calculations: "z" (nm)
-        and "cf" are arrays of the same length, "params" the parameters they
-        belong to (see ``parameters``). None if there is no CF yet or the
-        last attempt failed.
+        The last result, for further calculations: "z" (nm), "cf" and
+        "decay" (the SIMPLER decay F) are arrays of the same length, "d_exc"
+        is the penetration depth (nm) and "params" the parameters they belong
+        to (see ``parameters``). "decay" and "d_exc" are None if there is no
+        evanescent field. None if there is no CF yet or the last attempt
+        failed.
     """
 
     def __init__(self, parent=None):
@@ -421,6 +480,15 @@ class SimplerWindow(QtWidgets.QDialog):
             step=0.01,
             tooltip="Refractive index of the sample",
         )
+        self.alpha = self._spin_box(
+            value=0.9,
+            maximum=1.0,
+            step=0.01,
+            tooltip=(
+                "Fraction of the excitation light at the interface that is "
+                "evanescent; the rest is constant in z"
+            ),
+        )
 
         layout = QtWidgets.QFormLayout(self)
         layout.addRow("NA", self.na)
@@ -429,6 +497,7 @@ class SimplerWindow(QtWidgets.QDialog):
         layout.addRow(QtWidgets.QLabel("θ<sub>TIRF</sub>"), self.theta_tirf)
         layout.addRow(QtWidgets.QLabel("n<sub>i</sub>"), self.n_i)
         layout.addRow(QtWidgets.QLabel("n<sub>s</sub>"), self.n_s)
+        layout.addRow("α", self.alpha)
 
         self.cf_result = None
         self.cf_window = None
@@ -436,7 +505,8 @@ class SimplerWindow(QtWidgets.QDialog):
         self.compute_cf_button.setToolTip(
             "Collected fraction of the emitted light as a function of z. Read "
             "from the file next to the opened localizations if it exists, "
-            "otherwise simulated (takes a few seconds) and saved there"
+            "otherwise simulated (takes a few seconds) and saved there. Also "
+            "plots the SIMPLER decay F(z)"
         )
         self.compute_cf_button.clicked.connect(self.compute_cf)
         layout.addRow(self.compute_cf_button)
@@ -469,6 +539,7 @@ class SimplerWindow(QtWidgets.QDialog):
             "theta_tirf": self.theta_tirf.value(),
             "n_i": self.n_i.value(),
             "n_s": self.n_s.value(),
+            "alpha": self.alpha.value(),
         }
 
     @staticmethod
@@ -543,15 +614,19 @@ class SimplerWindow(QtWidgets.QDialog):
 
     def compute_cf(self):
         """Load the CF of the current values if its file exists, otherwise
-        simulate and save it; keep it in ``cf_result`` and plot it."""
+        simulate and save it; derive the SIMPLER decay from it, keep both in
+        ``cf_result`` and plot them."""
         self.cf_result = None
         params = self.parameters()
-        if params["lambda_em"] <= 0 or not 0 < params["NA"] <= params["n_i"]:
+        if (
+            min(params["lambda_em"], params["lambda_exc"]) <= 0
+            or not 0 < params["NA"] <= params["n_i"]
+        ):
             QtWidgets.QMessageBox.warning(
                 self,
                 "SIMPLER",
-                "To compute the CF, the emission wavelength and the NA must "
-                "be above 0, and the NA cannot be larger than n_i.",
+                "To compute the CF, the wavelengths and the NA must be above "
+                "0, and the NA cannot be larger than n_i.",
             )
             return
 
@@ -576,11 +651,33 @@ class SimplerWindow(QtWidgets.QDialog):
             z, cf = simul_q.z_arr, simul_q.q_arr
             message = self.save_cf(path, z, cf)
 
-        self.cf_result = {"z": z, "cf": cf, "params": params}
+        d_exc = penetration_depth(
+            params["lambda_exc"],
+            params["n_i"],
+            params["n_s"],
+            params["theta_tirf"],
+        )
+        if d_exc is None:
+            decay = None
+            message += (
+                "\nF(z) not computed: there is no evanescent field, because "
+                "the TIRF angle is not above the critical angle."
+            )
+        else:
+            decay = simpler_decay(z, cf, params["alpha"], d_exc)
+
+        self.cf_result = {
+            "z": z,
+            "cf": cf,
+            "decay": decay,
+            "d_exc": d_exc,
+            "params": params,
+        }
         if self.cf_window is None:
             self.cf_window = CFPlotWindow(self)
-        self.cf_window.saved_label.setText(message)
-        self.cf_window.plot(z, cf, params)
+        self.cf_window.saved_label.setText(f"CF: {message}")
+        self.cf_window.saved_label.setToolTip(message)
+        self.cf_window.plot(z, cf, params, decay, d_exc)
         self.cf_window.show()
         self.cf_window.raise_()
         self.cf_window.activateWindow()
