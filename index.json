@@ -33,6 +33,17 @@
       "author": "Aditya Chhatre",
       "version": "1.0.1",
       "min_picasso_version": "0.11.0"
+    },
+    {
+      "id": "simpler",
+      "file": "render/simpler.py",
+      "sha256": "4dbb449dd59f9507fc7d69fccb9e3c38065fc0dd58d66268e3dd6333297e4e7f",
+      "display_name": "SIMPLER",
+      "app": "render",
+      "description": "Opens a window to set the optical parameters of a TIRF experiment (NA, excitation and emission wavelengths, TIRF angle, refractive indices) and simulates the collected fraction (CF) of the emitted light as a function of z, saved as a .txt file next to the opened localizations.",
+      "author": "gio-ferrari",
+      "version": "1.0.0",
+      "min_picasso_version": "0.11.0"
     }
   ]
 }
